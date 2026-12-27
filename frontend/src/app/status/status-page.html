@@ -1,12 +1,12 @@
-<h2>运行状态</h2>
+<h2>Service status</h2>
 <dl aria-live="polite">
   <div>
-    <dt>后端</dt>
-    <dd [class]="backend()">{{ loading() ? '检查中…' : labels[backend()] }}</dd>
+    <dt>Backend</dt>
+    <dd [class]="backend()">{{ loading() ? 'Checking…' : labels[backend()] }}</dd>
   </div>
   <div>
-    <dt>数据库</dt>
-    <dd [class]="database()">{{ loading() ? '检查中…' : labels[database()] }}</dd>
+    <dt>Database</dt>
+    <dd [class]="database()">{{ loading() ? 'Checking…' : labels[database()] }}</dd>
   </div>
 </dl>
-<button type="button" [disabled]="loading()" (click)="check()">重新检查</button>
+<button type="button" [disabled]="loading()" (click)="check()">Check again</button>

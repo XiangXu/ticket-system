@@ -15,9 +15,9 @@ export class StatusPage {
   protected readonly backend = signal<State>('UNKNOWN');
   protected readonly database = signal<State>('UNKNOWN');
   protected readonly labels: Record<State, string> = {
-    UP: '正常',
-    DOWN: '不可用',
-    UNKNOWN: '未知',
+    UP: 'Up',
+    DOWN: 'Unavailable',
+    UNKNOWN: 'Unknown',
   };
 
   constructor() {
@@ -28,7 +28,7 @@ export class StatusPage {
     this.loading.set(true);
     this.http.get<{ database: State }>('/api/health').subscribe({
       next: ({ database }) => this.show('UP', database),
-      // 契约规定：503 且带 database 字段，表示后端正常、数据库不可用
+      // Per the contract, a 503 with a database field means the backend is up and the database is unavailable
       error: ({ status, error }: HttpErrorResponse) =>
         status === 503 && error?.database
           ? this.show('UP', error.database)

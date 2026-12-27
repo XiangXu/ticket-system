@@ -4,21 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+import com.example.tickets.TestOracle;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.oracle.OracleContainer;
 
 /**
- * Runs the real V1 and V2 scripts against tickets that already exist when V2 starts.
- * Starts its own Oracle container, so it needs Docker and fails without it.
+ * Runs the real V1 and V2 scripts against tickets that already exist when V2 starts. A scenario cannot do this,
+ * because the application migrates to the latest version before it accepts requests.
  */
 class DescriptionToClobMigrationTest {
 
@@ -34,18 +32,13 @@ class DescriptionToClobMigrationTest {
             new NewTicket("Mixed", MIXED_4000_BYTES, "LOW", "CLOSED", "2026-04-05T06:07:08.912+05:30"),
             new NewTicket("Emoji", EMOJI_4000_BYTES, "HIGH", "OPEN", "2026-05-06T07:08:09.123Z"));
 
-    private static final OracleContainer ORACLE = new OracleContainer("gvenzl/oracle-free:23-slim-faststart")
-            .withStartupTimeout(Duration.ofMinutes(3));
-
     private static JdbcClient jdbc;
     private static List<TicketRow> before;
     private static List<TicketRow> after;
 
     @BeforeAll
     static void migrateExistingTickets() {
-        ORACLE.start();
-        var dataSource = new DriverManagerDataSource(
-                ORACLE.getJdbcUrl(), ORACLE.getUsername(), ORACLE.getPassword());
+        var dataSource = TestOracle.createEmptySchema("migration_test");
         jdbc = JdbcClient.create(dataSource);
 
         migrateTo(dataSource, "1");
@@ -53,11 +46,6 @@ class DescriptionToClobMigrationTest {
         before = readTickets();
         migrateTo(dataSource, "2");
         after = readTickets();
-    }
-
-    @AfterAll
-    static void stopOracle() {
-        ORACLE.stop();
     }
 
     @Test

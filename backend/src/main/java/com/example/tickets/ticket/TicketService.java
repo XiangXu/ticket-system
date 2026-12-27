@@ -12,13 +12,13 @@ public class TicketService {
 
     private final TicketRepository tickets;
 
-    /** save 只回填 id，所以在同一个事务里再查一次，取得数据库生成的 createdAt。 */
+    /** save only fills in the id, so read the row back in the same transaction to get the generated createdAt. */
     @Transactional
     public Ticket create(CreateTicketRequest request) {
         var saved = tickets.save(
                 TicketEntity.open(request.title(), request.description(), request.priority()));
         var ticket = tickets.findById(saved.id()).map(TicketService::toTicket).orElseThrow();
-        log.info("已创建工单 {}", ticket.id());
+        log.info("Created ticket {}", ticket.id());
         return ticket;
     }
 

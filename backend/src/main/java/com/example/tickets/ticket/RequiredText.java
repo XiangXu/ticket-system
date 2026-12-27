@@ -11,8 +11,12 @@ import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
 
 /**
- * 必填文本。不用 {@code @NotBlank} 加 {@code @Size}，因为前者放过全角空格和不间断空格，
- * 后者按 UTF-16 计数，而契约的 maxLength 和 Oracle 的 CHAR 语义都按 Unicode 码点计数。
+ * Required text. Replaces {@code @NotBlank} plus {@code @Size}: the former accepts full-width and
+ * non-breaking spaces, and the latter counts UTF-16 units, while the contract's maxLength counts Unicode code points.
+ *
+ * <p>This limit does not guarantee that the text fits its column: VARCHAR2 also has a byte limit
+ * (4000 by default), even with CHAR semantics. The column must have room for {@code max} characters
+ * of up to 4 bytes each, or be a CLOB.
  */
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -21,7 +25,7 @@ public @interface RequiredText {
 
     int max();
 
-    String message() default "不能为空或只有空白，且不能超过 {max} 个字符";
+    String message() default "must not be blank and must be at most {max} characters";
 
     Class<?>[] groups() default {};
 
@@ -41,7 +45,7 @@ public @interface RequiredText {
             return value != null && !isBlank(value) && value.codePointCount(0, value.length()) <= max;
         }
 
-        /** isWhitespace 不含不间断空格，isSpaceChar 不含制表符和换行，所以两个都要查。 */
+        /** Checks both because isWhitespace excludes non-breaking spaces and isSpaceChar excludes tabs and newlines. */
         private static boolean isBlank(String value) {
             return value.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
         }

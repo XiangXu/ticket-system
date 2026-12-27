@@ -1,4 +1,4 @@
-# 构建上下文是仓库根目录，因为需要 db/migration
+# The build context is the repository root because db/migration is needed
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY backend/pom.xml .

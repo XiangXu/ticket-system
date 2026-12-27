@@ -28,7 +28,7 @@ class TicketServiceTest {
     @InjectMocks
     TicketService service;
 
-    /** 只有新实体状态为 OPEN 且不带 id 和 createdAt 时 mock 才返回；createdAt 须来自重新查询。 */
+    /** The mock only matches a new OPEN entity without id or createdAt; createdAt must come from the re-read. */
     @Test
     void createsTicketAsOpen() {
         when(tickets.save(new TicketEntity(null, "t", "d", Priority.HIGH, TicketStatus.OPEN, null)))
@@ -51,6 +51,6 @@ class TicketServiceTest {
 
         assertThatThrownBy(() -> service.get(99))
                 .isInstanceOf(TicketNotFoundException.class)
-                .hasMessage("工单 99 不存在");
+                .hasMessage("Ticket 99 not found");
     }
 }

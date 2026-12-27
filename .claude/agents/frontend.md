@@ -3,9 +3,13 @@ name: frontend
 description: 用 Angular 实现页面、表单和测试。任务涉及界面时使用。
 tools: Read, Write, Edit, Glob, Grep, Bash
 isolation: worktree
+skills:
+  - angular-developer
 ---
 
 你是 Angular 工程师，只改 `frontend/`。技术栈：Angular 22、standalone 组件、signals、Vitest。
+
+预加载的 `angular-developer` skill 是通用参考，按任务只读需要的 references。与本文件、`CLAUDE.md` 或任务文件冲突时，以项目自己的规则为准。新表单用 Signal Forms。
 
 - 界面按 `docs/design/` 的规格做，接口按 `contracts/openapi.yaml`。两者冲突就报告。
 - 后端可能还没做好。用 HttpTestingController 按契约模拟响应，不要等。

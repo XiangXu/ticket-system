@@ -20,18 +20,18 @@ describe('StatusPage', () => {
   it('shows both services as up', async () => {
     const { request, states } = setup();
     request.flush({ status: 'UP', database: 'UP' });
-    expect(await states()).toEqual(['正常', '正常']);
+    expect(await states()).toEqual(['Up', 'Up']);
   });
 
   it('separates a database outage from a backend outage', async () => {
     const { request, states } = setup();
     request.flush({ status: 'UP', database: 'DOWN' }, { status: 503, statusText: 'Unavailable' });
-    expect(await states()).toEqual(['正常', '不可用']);
+    expect(await states()).toEqual(['Up', 'Unavailable']);
   });
 
   it('reports the backend as down when it cannot be reached', async () => {
     const { request, states } = setup();
     request.flush('Bad gateway', { status: 502, statusText: 'Bad Gateway' });
-    expect(await states()).toEqual(['不可用', '未知']);
+    expect(await states()).toEqual(['Unavailable', 'Unknown']);
   });
 });

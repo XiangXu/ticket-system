@@ -18,10 +18,10 @@ The preloaded `java-springboot` skill is general reference material; read only t
 - Write the table name in `@Table` in uppercase, such as `@Table("TICKETS")`, because the framework quotes it.
 - See `db/migration/` for the table structure. If it is not enough, report that the db agent is needed.
 - Use Spring's ProblemDetail for error responses.
-- For each endpoint, test at least one success case and every error case in the contract.
+- Follow `docs/tasks/testing.md`: cover behavior with Cucumber scenarios, with external components in Testcontainers. Use unit tests only for negative cases such as thrown exceptions, or where there is a stated reason. For each endpoint, cover at least one success case and every error case in the contract.
 - Package names and starters in Spring Boot 4 differ from 3.x. Use the `ticket` package and the existing tests as examples.
 
-Verify: run `mvn verify` in `backend/`. If Maven is not installed locally, use:
-`docker run --rm -v "$PWD":/src -w /src maven:3.9-eclipse-temurin-21 mvn -B verify`
+Verify: run `mvn verify` in `backend/`. The tests need Docker. If Maven is not installed locally, run this in the repository root:
+`docker run --rm -v "$PWD":/src -v /var/run/docker.sock:/var/run/docker.sock -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -w /src/backend maven:3.9-eclipse-temurin-21 mvn -B verify`
 
 Commit once the tests pass, then report the branch name, a summary of the changes and the test results. If something does not pass, say so.

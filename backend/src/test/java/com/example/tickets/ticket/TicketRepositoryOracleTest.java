@@ -8,12 +8,15 @@ import java.time.OffsetDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 需要真实 Oracle，默认跳过。设 ORACLE_TEST=true 并用 DB_URL、DB_USER、DB_PASSWORD 指定数据库。 */
+/** Needs a real Oracle database; skipped unless ORACLE_TEST=true. Set DB_URL, DB_USER and DB_PASSWORD to choose it. */
 @SpringBootTest
 @Transactional
 @EnabledIfEnvironmentVariable(named = "ORACLE_TEST", matches = "true")
@@ -42,7 +45,7 @@ class TicketRepositoryOracleTest {
         assertThat(service.get(created.id())).isEqualTo(created);
     }
 
-    /** 绕过 Spring Data 直接读列，确认 id、createdAt（含时区偏移）和枚举就是库里的值。 */
+    /** Reads the columns without Spring Data to confirm the stored id, enums and createdAt, including its offset. */
     @Test
     void returnsValuesStoredInDatabase() {
         var created = service.create(new CreateTicketRequest("t", "d", Priority.LOW));
@@ -55,6 +58,30 @@ class TicketRepositoryOracleTest {
                         rs.getObject("created_at", OffsetDateTime.class)))
                 .single();
         assertThat(created).isEqualTo(row);
+    }
+
+    /**
+     * Both values exceed VARCHAR2's 4000 bytes. Without a test transaction, create commits, so the reads
+     * run in separate transactions. The plain JDBC read checks the stored value without Spring Data.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"中", "\uD83D\uDE00"})
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void storesDescriptionAtMaxLength(String character) {
+        var description = character.repeat(2000);
+        var created = service.create(new CreateTicketRequest("t", description, Priority.LOW));
+
+        try {
+            var stored = jdbc.sql("SELECT description FROM tickets WHERE id = :id")
+                    .param("id", created.id())
+                    .query((rs, rowNum) -> rs.getString("description"))
+                    .single();
+            assertThat(stored).isEqualTo(description);
+            assertThat(created.description()).isEqualTo(description);
+            assertThat(service.get(created.id())).isEqualTo(created);
+        } finally {
+            tickets.deleteById(created.id());
+        }
     }
 
     @Test

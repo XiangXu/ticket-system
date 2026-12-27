@@ -20,7 +20,7 @@ public class TicketController {
 
     private final TicketService tickets;
 
-    /** 声明 produces，让不支持的 Accept 在写入数据之前就被拒绝。 */
+    /** Declares produces so that an unsupported Accept is rejected before any data is written. */
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Ticket> create(@Valid @RequestBody CreateTicketRequest request) {
         var ticket = tickets.create(request);

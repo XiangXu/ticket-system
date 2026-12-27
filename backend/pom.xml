@@ -61,7 +61,7 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
           <annotationProcessorPaths>
-            <!-- 版本取自 Spring Boot 的依赖管理 -->
+            <!-- The version comes from Spring Boot's dependency management -->
             <path>
               <groupId>org.projectlombok</groupId>
               <artifactId>lombok</artifactId>

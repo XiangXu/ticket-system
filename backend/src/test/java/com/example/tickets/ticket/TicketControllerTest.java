@@ -32,7 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(TicketController.class)
-@Import(JsonConfiguration.class) // 切片测试不扫描 @Configuration
+@Import(JsonConfiguration.class) // Slice tests do not scan @Configuration classes
 class TicketControllerTest {
 
     private static final OffsetDateTime CREATED_AT = OffsetDateTime.parse("2026-01-02T03:04:05.678Z");
@@ -81,7 +81,7 @@ class TicketControllerTest {
                 .andExpect(jsonPath("$.priority").value(priority.name()));
     }
 
-    /** 表情符号占两个 UTF-16 单元，用来确认按字符计数。 */
+    /** An emoji takes two UTF-16 units, which confirms that length is counted in code points. */
     @ParameterizedTest
     @ValueSource(strings = {"a", "中", "\uD83D\uDE00"})
     void acceptsTitleAndDescriptionAtMaxLength(String character) throws Exception {
@@ -103,7 +103,7 @@ class TicketControllerTest {
                 Arguments.of(field, "\"" + "a".repeat(field.equals("title") ? 201 : 2001) + "\"")));
     }
 
-    /** value 是原始 JSON；null 表示不传该字段。 */
+    /** value is raw JSON; null means the field is omitted. */
     @ParameterizedTest
     @MethodSource("invalidTexts")
     void rejectsInvalidText(String field, String value) throws Exception {
@@ -113,6 +113,14 @@ class TicketControllerTest {
         expectProblem(create(body), 400)
                 .andExpect(jsonPath("$.detail").value(startsWith(field + " ")));
         verifyNoInteractions(tickets);
+    }
+
+    @Test
+    void reportsEveryInvalidField() throws Exception {
+        expectProblem(create("{}"), 400)
+                .andExpect(jsonPath("$.detail").value(
+                        "description must not be blank and must be at most 2000 characters; "
+                                + "title must not be blank and must be at most 200 characters"));
     }
 
     @ParameterizedTest
@@ -132,7 +140,7 @@ class TicketControllerTest {
         verifyNoInteractions(tickets);
     }
 
-    /** 浏览器端客户端通常带这个 Accept，错误仍须是 problem+json。 */
+    /** Browser clients usually send this Accept header; errors must still be problem+json. */
     @Test
     void errorsAreProblemsWhenClientAcceptsJson() throws Exception {
         when(tickets.get(99)).thenThrow(new TicketNotFoundException(99));
@@ -178,7 +186,7 @@ class TicketControllerTest {
         when(tickets.get(99)).thenThrow(new TicketNotFoundException(99));
 
         expectProblem(mvc.perform(get("/api/tickets/99")), 404)
-                .andExpect(jsonPath("$.detail").value("工单 99 不存在"));
+                .andExpect(jsonPath("$.detail").value("Ticket 99 not found"));
     }
 
     @Test
@@ -195,7 +203,7 @@ class TicketControllerTest {
                 .thenThrow(new DataIntegrityViolationException("ORA-12899"));
 
         expectProblem(create(json("t", "d", "\"LOW\"")), 500)
-                .andExpect(jsonPath("$.detail").value("服务器内部错误"));
+                .andExpect(jsonPath("$.detail").value("Internal server error"));
     }
 
     private void echoCreatedTicket() {

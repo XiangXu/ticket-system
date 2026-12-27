@@ -10,7 +10,7 @@ import tools.jackson.databind.type.LogicalType;
 @Configuration(proxyBeanMethods = false)
 public class JsonConfiguration {
 
-    /** 契约里的 string 只接受 JSON 字符串。Jackson 默认会把数字和布尔值转成字符串。 */
+    /** Accepts only JSON strings for contract strings. By default, Jackson converts numbers and booleans. */
     @Bean
     JsonMapperBuilderCustomizer rejectScalarsAsStrings() {
         return builder -> builder.withCoercionConfig(LogicalType.Textual, config -> config

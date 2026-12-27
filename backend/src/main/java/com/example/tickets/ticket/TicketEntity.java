@@ -7,8 +7,8 @@ import org.springframework.data.annotation.ReadOnlyProperty;
 import org.springframework.data.relational.core.mapping.Table;
 
 /**
- * tickets 表的一行。id 和 createdAt 由数据库生成，新建时为 null。
- * 框架会给显式指定的表名加引号并保留大小写，所以必须写成 Oracle 中实际的大写。
+ * A row in the tickets table. The database generates id and createdAt, so both are null on a new entity.
+ * Spring Data quotes an explicit table name and keeps its case, so it must be uppercase as stored in Oracle.
  */
 @Table("TICKETS")
 record TicketEntity(

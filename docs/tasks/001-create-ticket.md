@@ -20,6 +20,7 @@
 
 - [ ] 分层为 controller → service → repository，controller 不直接调用 repository
 - [ ] 使用 Lombok 减少样板代码，如构造器注入和日志
+- [ ] repository 使用 Spring Data JDBC（如继承 `CrudRepository`），不手写 SQL；确实需要时才写，并注明原因
 
 ## 不做
 

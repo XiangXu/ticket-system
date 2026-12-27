@@ -1,6 +1,6 @@
 # 001 Create ticket (backend)
 
-**Assigned to:** db (V2 migration only), backend, then reviewer. No other agents in this round.
+**Assigned to:** db (V2 migration only), backend, frontend (English translation only), then reviewer. No other agents in this round.
 
 ## What to do
 
@@ -25,8 +25,8 @@ The `description` column is capped at 4000 bytes, so it cannot hold the 2000 Chi
 - [ ] Layers are controller → service → repository; the controller does not call the repository directly
 - [ ] Use Lombok to reduce boilerplate, such as constructor injection and logging
 - [ ] The repository uses Spring Data JDBC (for example, by extending `CrudRepository`) with no handwritten SQL; if SQL is really needed, explain why
-- [ ] Comments, log messages, API messages and test names in `backend/` and `db/` are in English; Chinese is allowed only as test input data
+- [ ] Comments, log messages, API messages, page text and test names in `backend/`, `db/` and `frontend/` are in English; Chinese is allowed only as test input data
 
 ## Out of scope
 
-Listing, updating or deleting tickets, login, and frontend pages.
+Listing, updating or deleting tickets, login, and new frontend pages or behavior changes.

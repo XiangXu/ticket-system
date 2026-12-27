@@ -13,9 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.OffsetDateTime;
-import java.util.Optional;
 import java.util.stream.Stream;
 
+import com.example.tickets.json.JsonConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -24,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -31,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(TicketController.class)
+@Import(JsonConfiguration.class) // 切片测试不扫描 @Configuration
 class TicketControllerTest {
 
     private static final OffsetDateTime CREATED_AT = OffsetDateTime.parse("2026-01-02T03:04:05.678Z");
@@ -39,7 +41,7 @@ class TicketControllerTest {
     MockMvc mvc;
 
     @MockitoBean
-    TicketRepository tickets;
+    TicketService tickets;
 
     @Test
     void createsTicket() throws Exception {
@@ -59,15 +61,14 @@ class TicketControllerTest {
     }
 
     @Test
-    void defaultsToMediumPriorityAndOpenStatus() throws Exception {
+    void defaultsToMediumPriority() throws Exception {
         echoCreatedTicket();
 
         create("{\"title\":\"t\",\"description\":\"d\"}")
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.priority").value("MEDIUM"))
-                .andExpect(jsonPath("$.status").value("OPEN"));
+                .andExpect(jsonPath("$.priority").value("MEDIUM"));
 
-        verify(tickets).create("t", "d", Priority.MEDIUM, TicketStatus.OPEN);
+        verify(tickets).create(new CreateTicketRequest("t", "d", Priority.MEDIUM));
     }
 
     @ParameterizedTest
@@ -97,6 +98,8 @@ class TicketControllerTest {
                 Arguments.of(field, "\"   \""),
                 Arguments.of(field, "\"\\t\\n\""),
                 Arguments.of(field, "\"\u3000\""),
+                Arguments.of(field, "\"\u00a0\""),
+                Arguments.of(field, "\" \u00a0\\t\""),
                 Arguments.of(field, "\"" + "a".repeat(field.equals("title") ? 201 : 2001) + "\"")));
     }
 
@@ -110,6 +113,35 @@ class TicketControllerTest {
         expectProblem(create(body), 400)
                 .andExpect(jsonPath("$.detail").value(startsWith(field + " ")));
         verifyNoInteractions(tickets);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"123", "1.5", "true", "false", "[]", "{}"})
+    void rejectsNonStringText(String value) throws Exception {
+        expectProblem(create("{\"title\":" + value + ",\"description\":\"d\"}"), 400);
+        expectProblem(create("{\"title\":\"t\",\"description\":" + value + "}"), 400);
+        verifyNoInteractions(tickets);
+    }
+
+    @Test
+    void rejectsUnsupportedAcceptBeforeCreating() throws Exception {
+        expectProblem(mvc.perform(post("/api/tickets")
+                .accept(MediaType.APPLICATION_XML)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json("t", "d", "\"LOW\""))), 406);
+        verifyNoInteractions(tickets);
+    }
+
+    /** 浏览器端客户端通常带这个 Accept，错误仍须是 problem+json。 */
+    @Test
+    void errorsAreProblemsWhenClientAcceptsJson() throws Exception {
+        when(tickets.get(99)).thenThrow(new TicketNotFoundException(99));
+
+        expectProblem(mvc.perform(post("/api/tickets")
+                .accept(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}")), 400);
+        expectProblem(mvc.perform(get("/api/tickets/99").accept(MediaType.APPLICATION_JSON)), 404);
     }
 
     @ParameterizedTest
@@ -128,8 +160,8 @@ class TicketControllerTest {
 
     @Test
     void returnsTicket() throws Exception {
-        when(tickets.findById(7)).thenReturn(Optional.of(
-                new Ticket(7, "t", "d", Priority.LOW, TicketStatus.IN_PROGRESS, CREATED_AT)));
+        when(tickets.get(7)).thenReturn(
+                new Ticket(7, "t", "d", Priority.LOW, TicketStatus.IN_PROGRESS, CREATED_AT));
 
         mvc.perform(get("/api/tickets/7"))
                 .andExpect(status().isOk())
@@ -143,9 +175,10 @@ class TicketControllerTest {
 
     @Test
     void returns404WhenTicketDoesNotExist() throws Exception {
-        when(tickets.findById(99)).thenReturn(Optional.empty());
+        when(tickets.get(99)).thenThrow(new TicketNotFoundException(99));
 
-        expectProblem(mvc.perform(get("/api/tickets/99")), 404);
+        expectProblem(mvc.perform(get("/api/tickets/99")), 404)
+                .andExpect(jsonPath("$.detail").value("工单 99 不存在"));
     }
 
     @Test
@@ -158,7 +191,7 @@ class TicketControllerTest {
 
     @Test
     void databaseErrorIsProblemWithoutInternalDetails() throws Exception {
-        when(tickets.create(any(), any(), any(), any()))
+        when(tickets.create(any()))
                 .thenThrow(new DataIntegrityViolationException("ORA-12899"));
 
         expectProblem(create(json("t", "d", "\"LOW\"")), 500)
@@ -166,8 +199,11 @@ class TicketControllerTest {
     }
 
     private void echoCreatedTicket() {
-        when(tickets.create(any(), any(), any(), any())).thenAnswer(call -> new Ticket(
-                1, call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3), CREATED_AT));
+        when(tickets.create(any())).thenAnswer(call -> {
+            CreateTicketRequest request = call.getArgument(0);
+            return new Ticket(1, request.title(), request.description(), request.priority(),
+                    TicketStatus.OPEN, CREATED_AT);
+        });
     }
 
     private ResultActions create(String body) throws Exception {

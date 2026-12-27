@@ -5,22 +5,18 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
+@RequiredArgsConstructor
 public class TicketRepository {
 
     private final JdbcClient jdbc;
 
-    public TicketRepository(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
-
     /** 插入后再查一次，createdAt 以数据库生成的值为准。 */
-    @Transactional
     public Ticket create(String title, String description, Priority priority, TicketStatus status) {
         var keys = new GeneratedKeyHolder();
         jdbc.sql("""

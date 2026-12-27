@@ -11,7 +11,7 @@ import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
 
 /**
- * 必填文本。不用 {@code @NotBlank} 加 {@code @Size}，因为前者放过全角空格，
+ * 必填文本。不用 {@code @NotBlank} 加 {@code @Size}，因为前者放过全角空格和不间断空格，
  * 后者按 UTF-16 计数，而契约的 maxLength 和 Oracle 的 CHAR 语义都按 Unicode 码点计数。
  */
 @Target(ElementType.FIELD)
@@ -38,7 +38,12 @@ public @interface RequiredText {
 
         @Override
         public boolean isValid(String value, ConstraintValidatorContext context) {
-            return value != null && !value.isBlank() && value.codePointCount(0, value.length()) <= max;
+            return value != null && !isBlank(value) && value.codePointCount(0, value.length()) <= max;
+        }
+
+        /** isWhitespace 不含不间断空格，isSpaceChar 不含制表符和换行，所以两个都要查。 */
+        private static boolean isBlank(String value) {
+            return value.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
         }
     }
 }

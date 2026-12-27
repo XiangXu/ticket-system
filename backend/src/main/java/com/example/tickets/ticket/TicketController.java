@@ -3,7 +3,8 @@ package com.example.tickets.ticket;
 import java.net.URI;
 
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,28 +12,23 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/tickets")
+@RequiredArgsConstructor
 public class TicketController {
 
-    private final TicketRepository tickets;
+    private final TicketService tickets;
 
-    public TicketController(TicketRepository tickets) {
-        this.tickets = tickets;
-    }
-
-    @PostMapping
+    /** 声明 produces，让不支持的 Accept 在写入数据之前就被拒绝。 */
+    @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Ticket> create(@Valid @RequestBody CreateTicketRequest request) {
-        var ticket = tickets.create(
-                request.title(), request.description(), request.priority(), TicketStatus.OPEN);
+        var ticket = tickets.create(request);
         return ResponseEntity.created(URI.create("/api/tickets/" + ticket.id())).body(ticket);
     }
 
     @GetMapping("/{id}")
     public Ticket get(@PathVariable long id) {
-        return tickets.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "工单 " + id + " 不存在"));
+        return tickets.get(id);
     }
 }

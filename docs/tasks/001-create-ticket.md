@@ -16,6 +16,11 @@
 - [ ] 以上每一条都有测试，`mvn verify` 通过
 - [ ] 用 `docker compose up --build` 启动后，实际创建并查到一个工单
 
+## 实现要求
+
+- [ ] 分层为 controller → service → repository，controller 不直接调用 repository
+- [ ] 使用 Lombok 减少样板代码，如构造器注入和日志
+
 ## 不做
 
 列表、修改、删除、登录、前端页面。

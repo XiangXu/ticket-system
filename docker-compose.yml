@@ -1,0 +1,36 @@
+services:
+  db:
+    image: gvenzl/oracle-free:23-slim-faststart
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?请先执行 cp .env.example .env}
+      APP_USER: ${DB_USER:?请先执行 cp .env.example .env}
+      APP_USER_PASSWORD: ${DB_PASSWORD:?请先执行 cp .env.example .env}
+    ports: ["127.0.0.1:1521:1521"]
+    volumes: ["oracle-data:/opt/oracle/oradata"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DB_URL: jdbc:oracle:thin:@//db:1521/FREEPDB1
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      MIGRATIONS: filesystem:/app/db/migration
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:4200:80"]
+    depends_on: [backend]
+
+volumes:
+  oracle-data:

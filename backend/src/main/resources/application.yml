@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: tickets
+  datasource:
+    url: ${DB_URL:jdbc:oracle:thin:@//localhost:1521/FREEPDB1}
+    username: ${DB_USER:tickets}
+    password: ${DB_PASSWORD:tickets_dev}
+    hikari:
+      connection-timeout: 5000
+  flyway:
+    # 迁移脚本归 db agent 管，放在仓库根目录的 db/ 下
+    locations: ${MIGRATIONS:filesystem:../db/migration}
+  mvc:
+    problemdetails:
+      enabled: true

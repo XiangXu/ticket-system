@@ -1,0 +1,13 @@
+header {
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+header h1,
+main {
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: 1rem;
+}

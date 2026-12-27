@@ -1,0 +1,11 @@
+CREATE TABLE tickets (
+    id          NUMBER(19) GENERATED ALWAYS AS IDENTITY,
+    title       VARCHAR2(200 CHAR) NOT NULL,
+    description VARCHAR2(2000 CHAR) NOT NULL,
+    priority    VARCHAR2(10 CHAR) DEFAULT 'MEDIUM' NOT NULL,
+    status      VARCHAR2(20 CHAR) DEFAULT 'OPEN' NOT NULL,
+    created_at  TIMESTAMP(3) WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
+    CONSTRAINT pk_tickets PRIMARY KEY (id),
+    CONSTRAINT ck_tickets_priority CHECK (priority IN ('LOW', 'MEDIUM', 'HIGH')),
+    CONSTRAINT ck_tickets_status CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'))
+);

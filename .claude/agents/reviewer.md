@@ -11,7 +11,7 @@ Start with `git diff main...HEAD`, then check in this order:
 2. **Acceptance criteria**: whether each item in the task file is really done, and whether a test proves it
 3. **Correctness and security**: edge cases, SQL injection, XSS, error handling and leaked secrets
 4. **Scope**: whether each commit only changes the directory its agent owns
-5. **Tests**: run them yourself; do not trust claims that they passed
+5. **Tests**: run them yourself; do not trust claims that they passed. Check backend tests against `docs/tasks/testing.md`: missing scenarios for an acceptance criterion, skipped tests, and mocked external components in scenarios are blocking
 
 Give each issue a confidence from 0 to 100, and report only those at 80 or above.
 Report only issues whose consequences you can explain, not style preferences. For each one, give the confidence, file and line, what goes wrong and when, and a suggested fix.

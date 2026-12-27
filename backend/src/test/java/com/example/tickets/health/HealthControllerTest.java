@@ -20,15 +20,7 @@ class HealthControllerTest {
     @MockitoBean
     DatabaseProbe database;
 
-    @Test
-    void returns200WhenDatabaseIsUp() throws Exception {
-        when(database.isUp()).thenReturn(true);
-
-        mvc.perform(get("/api/health"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.database").value("UP"));
-    }
-
+    /** A scenario would have to stop the database that all scenarios share. */
     @Test
     void returns503WhenDatabaseIsDown() throws Exception {
         when(database.isUp()).thenReturn(false);

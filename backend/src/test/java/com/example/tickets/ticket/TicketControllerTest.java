@@ -2,13 +2,11 @@ package com.example.tickets.ticket;
 
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,7 +17,6 @@ import com.example.tickets.json.JsonConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +28,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+/** Covers errors and large sets of invalid input. Scenarios cover the rest of the API's behavior. */
 @WebMvcTest(TicketController.class)
 @Import(JsonConfiguration.class) // Slice tests do not scan @Configuration classes
 class TicketControllerTest {
@@ -43,72 +41,21 @@ class TicketControllerTest {
     @MockitoBean
     TicketService tickets;
 
-    @Test
-    void createsTicket() throws Exception {
-        echoCreatedTicket();
-
-        create(json("打印机坏了", "三楼打印机卡纸", "\"HIGH\""))
-                .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/api/tickets/1"))
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(6))
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.title").value("打印机坏了"))
-                .andExpect(jsonPath("$.description").value("三楼打印机卡纸"))
-                .andExpect(jsonPath("$.priority").value("HIGH"))
-                .andExpect(jsonPath("$.status").value("OPEN"))
-                .andExpect(jsonPath("$.createdAt").value("2026-01-02T03:04:05.678Z"));
-    }
-
-    @Test
-    void defaultsToMediumPriority() throws Exception {
-        echoCreatedTicket();
-
-        create("{\"title\":\"t\",\"description\":\"d\"}")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.priority").value("MEDIUM"));
-
-        verify(tickets).create(new CreateTicketRequest("t", "d", Priority.MEDIUM));
-    }
-
-    @ParameterizedTest
-    @EnumSource(Priority.class)
-    void acceptsEveryPriority(Priority priority) throws Exception {
-        echoCreatedTicket();
-
-        create(json("t", "d", "\"" + priority + "\""))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.priority").value(priority.name()));
-    }
-
-    /** An emoji takes two UTF-16 units, which confirms that length is counted in code points. */
-    @ParameterizedTest
-    @ValueSource(strings = {"a", "中", "\uD83D\uDE00"})
-    void acceptsTitleAndDescriptionAtMaxLength(String character) throws Exception {
-        echoCreatedTicket();
-
-        create(json(character.repeat(200), character.repeat(2000), "\"LOW\"")).andExpect(status().isCreated());
-    }
-
     static Stream<Arguments> invalidTexts() {
         return Stream.of("title", "description").flatMap(field -> Stream.of(
-                Arguments.of(field, null),
                 Arguments.of(field, "null"),
-                Arguments.of(field, "\"\""),
-                Arguments.of(field, "\"   \""),
                 Arguments.of(field, "\"\\t\\n\""),
                 Arguments.of(field, "\"\u3000\""),
                 Arguments.of(field, "\"\u00a0\""),
-                Arguments.of(field, "\" \u00a0\\t\""),
-                Arguments.of(field, "\"" + "a".repeat(field.equals("title") ? 201 : 2001) + "\"")));
+                Arguments.of(field, "\" \u00a0\\t\"")));
     }
 
-    /** value is raw JSON; null means the field is omitted. */
+    /** value is raw JSON. Scenarios cover missing, empty, blank and too long text. */
     @ParameterizedTest
     @MethodSource("invalidTexts")
     void rejectsInvalidText(String field, String value) throws Exception {
         String other = field.equals("title") ? "description" : "title";
-        String body = "{\"" + other + "\":\"ok\"" + (value == null ? "" : ",\"" + field + "\":" + value) + "}";
+        String body = "{\"" + other + "\":\"ok\",\"" + field + "\":" + value + "}";
 
         expectProblem(create(body), 400)
                 .andExpect(jsonPath("$.detail").value(startsWith(field + " ")));
@@ -140,20 +87,8 @@ class TicketControllerTest {
         verifyNoInteractions(tickets);
     }
 
-    /** Browser clients usually send this Accept header; errors must still be problem+json. */
-    @Test
-    void errorsAreProblemsWhenClientAcceptsJson() throws Exception {
-        when(tickets.get(99)).thenThrow(new TicketNotFoundException(99));
-
-        expectProblem(mvc.perform(post("/api/tickets")
-                .accept(MediaType.APPLICATION_JSON)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}")), 400);
-        expectProblem(mvc.perform(get("/api/tickets/99").accept(MediaType.APPLICATION_JSON)), 404);
-    }
-
     @ParameterizedTest
-    @ValueSource(strings = {"\"URGENT\"", "\"high\"", "\"\"", "\" \"", "0", "true", "{}"})
+    @ValueSource(strings = {"\"high\"", "\"\"", "\" \"", "0", "true", "{}"})
     void rejectsInvalidPriority(String priority) throws Exception {
         expectProblem(create(json("t", "d", priority)), 400);
         verifyNoInteractions(tickets);
@@ -166,8 +101,9 @@ class TicketControllerTest {
         verifyNoInteractions(tickets);
     }
 
+    /** Scenarios cannot set a status other than OPEN or a known createdAt, whose exact format is checked here. */
     @Test
-    void returnsTicket() throws Exception {
+    void returnsTicketWithStatusAndCreatedAt() throws Exception {
         when(tickets.get(7)).thenReturn(
                 new Ticket(7, "t", "d", Priority.LOW, TicketStatus.IN_PROGRESS, CREATED_AT));
 
@@ -179,14 +115,6 @@ class TicketControllerTest {
                 .andExpect(jsonPath("$.priority").value("LOW"))
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.createdAt").value("2026-01-02T03:04:05.678Z"));
-    }
-
-    @Test
-    void returns404WhenTicketDoesNotExist() throws Exception {
-        when(tickets.get(99)).thenThrow(new TicketNotFoundException(99));
-
-        expectProblem(mvc.perform(get("/api/tickets/99")), 404)
-                .andExpect(jsonPath("$.detail").value("Ticket 99 not found"));
     }
 
     @Test
@@ -204,14 +132,6 @@ class TicketControllerTest {
 
         expectProblem(create(json("t", "d", "\"LOW\"")), 500)
                 .andExpect(jsonPath("$.detail").value("Internal server error"));
-    }
-
-    private void echoCreatedTicket() {
-        when(tickets.create(any())).thenAnswer(call -> {
-            CreateTicketRequest request = call.getArgument(0);
-            return new Ticket(1, request.title(), request.description(), request.priority(),
-                    TicketStatus.OPEN, CREATED_AT);
-        });
     }
 
     private ResultActions create(String body) throws Exception {

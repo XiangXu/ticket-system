@@ -1,14 +1,19 @@
--- VARCHAR2 最多 4000 字节，存不下 2000 个中文字符，改为 CLOB；长度上限由后端校验。
--- Oracle 不能把 VARCHAR2 直接 MODIFY 成 CLOB，所以加新列、复制、删旧列、改名。
+-- VARCHAR2 holds at most 4000 bytes, which cannot fit 2000 Chinese characters, so change it to CLOB.
+-- The backend enforces the length limit.
+-- Oracle cannot MODIFY a VARCHAR2 column directly to CLOB, so add a new column, copy the data,
+-- drop the old column, and rename the new one.
 --
--- 每条 DDL 都会隐式提交，中途失败不会整体回滚。恢复方法：
---   description 还在：删除 description_clob（如果已存在），执行 flyway repair 后重跑。
---   description 已删：数据都在 description_clob，先手动执行最后一条改名，再 repair 并重跑。
+-- Every DDL statement commits implicitly, so a failure partway through does not roll back the whole script.
+-- To recover:
+--   If description still exists: drop description_clob (if it was already created), run flyway repair,
+--     then rerun the migration.
+--   If description was already dropped: all the data is in description_clob. First run the final RENAME
+--     statement manually, then run flyway repair and rerun the migration.
 ALTER TABLE tickets ADD (description_clob CLOB);
 
 UPDATE tickets SET description_clob = description;
 
--- 有任何一行没复制到就会在这里失败，此时旧列还没删
+-- If any row was not copied, the script fails here, before the old column is dropped.
 ALTER TABLE tickets MODIFY (description_clob NOT NULL);
 
 ALTER TABLE tickets DROP COLUMN description;

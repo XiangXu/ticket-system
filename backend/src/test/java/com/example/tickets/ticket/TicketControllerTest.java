@@ -1,0 +1,188 @@
+package com.example.tickets.ticket;
+
+import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@WebMvcTest(TicketController.class)
+class TicketControllerTest {
+
+    private static final OffsetDateTime CREATED_AT = OffsetDateTime.parse("2026-01-02T03:04:05.678Z");
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockitoBean
+    TicketRepository tickets;
+
+    @Test
+    void createsTicket() throws Exception {
+        echoCreatedTicket();
+
+        create(json("打印机坏了", "三楼打印机卡纸", "\"HIGH\""))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/tickets/1"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.title").value("打印机坏了"))
+                .andExpect(jsonPath("$.description").value("三楼打印机卡纸"))
+                .andExpect(jsonPath("$.priority").value("HIGH"))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.createdAt").value("2026-01-02T03:04:05.678Z"));
+    }
+
+    @Test
+    void defaultsToMediumPriorityAndOpenStatus() throws Exception {
+        echoCreatedTicket();
+
+        create("{\"title\":\"t\",\"description\":\"d\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.priority").value("MEDIUM"))
+                .andExpect(jsonPath("$.status").value("OPEN"));
+
+        verify(tickets).create("t", "d", Priority.MEDIUM, TicketStatus.OPEN);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Priority.class)
+    void acceptsEveryPriority(Priority priority) throws Exception {
+        echoCreatedTicket();
+
+        create(json("t", "d", "\"" + priority + "\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.priority").value(priority.name()));
+    }
+
+    /** 表情符号占两个 UTF-16 单元，用来确认按字符计数。 */
+    @ParameterizedTest
+    @ValueSource(strings = {"a", "中", "\uD83D\uDE00"})
+    void acceptsTitleAndDescriptionAtMaxLength(String character) throws Exception {
+        echoCreatedTicket();
+
+        create(json(character.repeat(200), character.repeat(2000), "\"LOW\"")).andExpect(status().isCreated());
+    }
+
+    static Stream<Arguments> invalidTexts() {
+        return Stream.of("title", "description").flatMap(field -> Stream.of(
+                Arguments.of(field, null),
+                Arguments.of(field, "null"),
+                Arguments.of(field, "\"\""),
+                Arguments.of(field, "\"   \""),
+                Arguments.of(field, "\"\\t\\n\""),
+                Arguments.of(field, "\"\u3000\""),
+                Arguments.of(field, "\"" + "a".repeat(field.equals("title") ? 201 : 2001) + "\"")));
+    }
+
+    /** value 是原始 JSON；null 表示不传该字段。 */
+    @ParameterizedTest
+    @MethodSource("invalidTexts")
+    void rejectsInvalidText(String field, String value) throws Exception {
+        String other = field.equals("title") ? "description" : "title";
+        String body = "{\"" + other + "\":\"ok\"" + (value == null ? "" : ",\"" + field + "\":" + value) + "}";
+
+        expectProblem(create(body), 400)
+                .andExpect(jsonPath("$.detail").value(startsWith(field + " ")));
+        verifyNoInteractions(tickets);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"URGENT\"", "\"high\"", "\"\"", "\" \"", "0", "true", "{}"})
+    void rejectsInvalidPriority(String priority) throws Exception {
+        expectProblem(create(json("t", "d", priority)), 400);
+        verifyNoInteractions(tickets);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{", "[]", "null", "not json"})
+    void rejectsUnreadableBody(String body) throws Exception {
+        expectProblem(create(body), 400);
+        verifyNoInteractions(tickets);
+    }
+
+    @Test
+    void returnsTicket() throws Exception {
+        when(tickets.findById(7)).thenReturn(Optional.of(
+                new Ticket(7, "t", "d", Priority.LOW, TicketStatus.IN_PROGRESS, CREATED_AT)));
+
+        mvc.perform(get("/api/tickets/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.title").value("t"))
+                .andExpect(jsonPath("$.description").value("d"))
+                .andExpect(jsonPath("$.priority").value("LOW"))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.createdAt").value("2026-01-02T03:04:05.678Z"));
+    }
+
+    @Test
+    void returns404WhenTicketDoesNotExist() throws Exception {
+        when(tickets.findById(99)).thenReturn(Optional.empty());
+
+        expectProblem(mvc.perform(get("/api/tickets/99")), 404);
+    }
+
+    @Test
+    void frameworkErrorsAreProblems() throws Exception {
+        expectProblem(mvc.perform(get("/api/tickets/abc")), 400);
+        expectProblem(mvc.perform(get("/api/tickets")), 405);
+        expectProblem(mvc.perform(get("/api/nope")), 404);
+        expectProblem(mvc.perform(post("/api/tickets").contentType(MediaType.TEXT_PLAIN).content("x")), 415);
+    }
+
+    @Test
+    void databaseErrorIsProblemWithoutInternalDetails() throws Exception {
+        when(tickets.create(any(), any(), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("ORA-12899"));
+
+        expectProblem(create(json("t", "d", "\"LOW\"")), 500)
+                .andExpect(jsonPath("$.detail").value("服务器内部错误"));
+    }
+
+    private void echoCreatedTicket() {
+        when(tickets.create(any(), any(), any(), any())).thenAnswer(call -> new Ticket(
+                1, call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3), CREATED_AT));
+    }
+
+    private ResultActions create(String body) throws Exception {
+        return mvc.perform(post("/api/tickets").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static String json(String title, String description, String rawPriority) {
+        return "{\"title\":\"%s\",\"description\":\"%s\",\"priority\":%s}".formatted(title, description, rawPriority);
+    }
+
+    private static ResultActions expectProblem(ResultActions result, int status) throws Exception {
+        return result
+                .andExpect(status().is(status))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(status))
+                .andExpect(jsonPath("$.title").isNotEmpty());
+    }
+}

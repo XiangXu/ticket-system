@@ -13,3 +13,8 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  jackson:
+    datatype:
+      enum:
+        # 默认会把数字当成枚举序号，如 "priority": 0 变成 LOW
+        fail-on-numbers-for-enums: true

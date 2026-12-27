@@ -2,9 +2,9 @@ services:
   db:
     image: gvenzl/oracle-free:23-slim-faststart
     environment:
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?请先执行 cp .env.example .env}
-      APP_USER: ${DB_USER:?请先执行 cp .env.example .env}
-      APP_USER_PASSWORD: ${DB_PASSWORD:?请先执行 cp .env.example .env}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Run cp .env.example .env first}
+      APP_USER: ${DB_USER:?Run cp .env.example .env first}
+      APP_USER_PASSWORD: ${DB_PASSWORD:?Run cp .env.example .env first}
     ports: ["127.0.0.1:1521:1521"]
     volumes: ["oracle-data:/opt/oracle/oradata"]
     healthcheck:

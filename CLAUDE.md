@@ -1,30 +1,30 @@
-# 工单系统
+# Ticket System
 
-用来练习多 agent 协作的项目。Angular → Spring Boot → Oracle，用 Docker Compose 运行。
+A project for practicing multi-agent collaboration. Angular → Spring Boot → Oracle, run with Docker Compose.
 
-## 目录
+## Directories
 
-| 目录 | 内容 | 负责的 agent |
+| Directory | Contents | Owning agent |
 |---|---|---|
-| `contracts/openapi.yaml` | 前后端接口契约 | orchestrator |
-| `docs/tasks/` | 任务和验收标准 | orchestrator |
-| `docs/design/` | 页面规格 | designer |
-| `db/migration/` | Flyway 脚本 | db |
+| `contracts/openapi.yaml` | API contract between frontend and backend | orchestrator |
+| `docs/tasks/` | Tasks and acceptance criteria | orchestrator |
+| `docs/design/` | Page specs | designer |
+| `db/migration/` | Flyway scripts | db |
 | `backend/` | Spring Boot API | backend |
-| `frontend/` | Angular 页面 | frontend |
+| `frontend/` | Angular pages | frontend |
 
-目录权限由 `.claude/hooks/guard_paths.py` 执行。
+`.claude/hooks/guard_paths.py` enforces the directory permissions.
 
-## 规则
+## Rules
 
-- 先改契约，再改代码。
-- 每个任务一个 `feature/` 分支，由用户合并到 main。
-- 提交信息格式：`<目录>: <做了什么>`，如 `backend: 实现创建工单接口`。
-- 不提交 `.env` 或任何密钥。
-- 没跑过的测试不能说通过。
+- Change the contract first, then the code.
+- One `feature/` branch per task; the user merges it into main.
+- Commit message format: `<directory>: <what was done>`, such as `backend: implement the create ticket endpoint`.
+- Never commit `.env` or any secrets.
+- Never say a test passed if you did not run it.
 
-## 命令
+## Commands
 
-- 全部启动：`docker compose up --build`
-- 后端测试：`cd backend && mvn verify`
-- 前端测试：`cd frontend && npm test -- --watch=false`
+- Start everything: `docker compose up --build`
+- Backend tests: `cd backend && mvn verify`
+- Frontend tests: `cd frontend && npm test -- --watch=false`

@@ -5,6 +5,6 @@ describe('App', () => {
   it('shows the product name', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('h1').textContent).toBe('工单系统');
+    expect(fixture.nativeElement.querySelector('h1').textContent).toBe('Ticket System');
   });
 });

@@ -13,7 +13,7 @@ public class DatabaseProbe {
         this.jdbc = jdbc;
     }
 
-    /** 查 tickets 表而不是 DUAL，这样能同时确认迁移已执行。 */
+    /** Queries tickets rather than DUAL to also confirm that the migrations have run. */
     public boolean isUp() {
         try {
             jdbc.sql("SELECT COUNT(*) FROM tickets").query(Long.class).single();

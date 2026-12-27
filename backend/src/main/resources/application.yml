@@ -8,8 +8,13 @@ spring:
     hikari:
       connection-timeout: 5000
   flyway:
-    # 迁移脚本归 db agent 管，放在仓库根目录的 db/ 下
+    # Migrations are owned by the db agent and live in db/ at the repository root
     locations: ${MIGRATIONS:filesystem:../db/migration}
   mvc:
     problemdetails:
       enabled: true
+  jackson:
+    datatype:
+      enum:
+        # By default, numbers are treated as enum ordinals, e.g. "priority": 0 becomes LOW
+        fail-on-numbers-for-enums: true

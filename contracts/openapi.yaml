@@ -1,30 +1,30 @@
 openapi: 3.0.3
 info:
   title: Ticket System API
-  description: 前后端共同遵守的契约。先改这里，再改代码。
+  description: The contract shared by the frontend and backend. Change this first, then the code.
   version: 0.1.0
 servers:
   - url: /api
 security: []
 tags:
   - name: health
-    description: 运行状态
+    description: Service health
   - name: tickets
-    description: 工单
+    description: Tickets
 paths:
   /health:
     get:
       tags: [health]
       operationId: getHealth
-      summary: 检查后端和数据库
+      summary: Check the backend and database
       responses:
         "200":
-          description: 后端和数据库都正常
+          description: The backend and database are both up
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
         "503":
-          description: 后端正常，数据库不可用
+          description: The backend is up but the database is unavailable
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
@@ -32,7 +32,7 @@ paths:
     post:
       tags: [tickets]
       operationId: createTicket
-      summary: 创建工单
+      summary: Create a ticket
       requestBody:
         required: true
         content:
@@ -40,16 +40,16 @@ paths:
             schema: { $ref: "#/components/schemas/CreateTicketRequest" }
       responses:
         "201":
-          description: 已创建
+          description: Created
           headers:
             Location:
-              description: 新工单的地址，例如 /api/tickets/1
+              description: URL of the new ticket, for example /api/tickets/1
               schema: { type: string }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Ticket" }
         "400":
-          description: 参数不合法
+          description: Invalid request
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -57,7 +57,7 @@ paths:
     get:
       tags: [tickets]
       operationId: getTicket
-      summary: 查询单个工单
+      summary: Get a ticket
       parameters:
         - name: id
           in: path
@@ -65,12 +65,12 @@ paths:
           schema: { type: integer, format: int64 }
       responses:
         "200":
-          description: 工单详情
+          description: The ticket
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Ticket" }
         "404":
-          description: 工单不存在
+          description: Ticket not found
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -89,8 +89,8 @@ components:
       type: object
       required: [title, description]
       properties:
-        title: { type: string, minLength: 1, maxLength: 200, description: 不能只有空白 }
-        description: { type: string, minLength: 1, maxLength: 2000, description: 不能只有空白 }
+        title: { type: string, minLength: 1, maxLength: 200, description: Must not be blank }
+        description: { type: string, minLength: 1, maxLength: 2000, description: Must not be blank }
         priority:
           allOf: [{ $ref: "#/components/schemas/Priority" }]
           default: MEDIUM

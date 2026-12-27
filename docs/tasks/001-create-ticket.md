@@ -1,21 +1,32 @@
-# 001 创建工单（后端）
+# 001 Create ticket (backend)
 
-**派给：** backend，然后 reviewer。这一轮不派其他 agent。
+**Assigned to:** db (V2 migration only), backend, frontend (English translation only), then reviewer. No other agents in this round.
 
-## 要做什么
+## What to do
 
-实现契约里的 `createTicket` 和 `getTicket`。`tickets` 表已由 `V1__create_tickets.sql` 建好。
+Implement `createTicket` and `getTicket` from the contract. The `tickets` table already exists, created by `V1__create_tickets.sql`.
 
-## 验收标准
+The `description` column is capped at 4000 bytes, so it cannot hold the 2000 Chinese characters the contract allows. Add a V2 migration that changes it to CLOB, without modifying V1. The backend enforces the length limit.
 
-- [ ] `POST /api/tickets` 成功时返回 201、完整工单和 `Location` 头
-- [ ] 不传 `priority` 时为 `MEDIUM`，新工单状态为 `OPEN`
-- [ ] 标题或描述为空、只有空白、超长，或 `priority` 不合法时返回 400
-- [ ] `GET /api/tickets/{id}` 返回工单；不存在时返回 404
-- [ ] 错误响应的类型是 `application/problem+json`
-- [ ] 以上每一条都有测试，`mvn verify` 通过
-- [ ] 用 `docker compose up --build` 启动后，实际创建并查到一个工单
+## Acceptance criteria
 
-## 不做
+- [ ] `POST /api/tickets` returns 201, the full ticket and a `Location` header on success
+- [ ] `priority` defaults to `MEDIUM` when omitted, and a new ticket has status `OPEN`
+- [ ] Returns 400 when the title or description is empty, blank or too long, or when `priority` is invalid
+- [ ] A description of 2000 Chinese characters or 2000 emoji can be created and reads back unchanged, with tests against a real Oracle database
+- [ ] The V2 migration keeps the descriptions of existing tickets, and `description` is still NOT NULL
+- [ ] `GET /api/tickets/{id}` returns the ticket, or 404 when it does not exist
+- [ ] Error responses have type `application/problem+json`
+- [ ] Every item above has a test, and `mvn verify` passes
+- [ ] After `docker compose up --build`, a ticket can actually be created and fetched
 
-列表、修改、删除、登录、前端页面。
+## Implementation requirements
+
+- [ ] Layers are controller → service → repository; the controller does not call the repository directly
+- [ ] Use Lombok to reduce boilerplate, such as constructor injection and logging
+- [ ] The repository uses Spring Data JDBC (for example, by extending `CrudRepository`) with no handwritten SQL; if SQL is really needed, explain why
+- [ ] Comments, log messages, API messages, page text and test names in `backend/`, `db/` and `frontend/` are in English; Chinese is allowed only as test input data
+
+## Out of scope
+
+Listing, updating or deleting tickets, login, and new frontend pages or behavior changes.
